@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="ru">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Vlyne VPN Mini App</title>
+    <!-- Подключение Telegram Web App SDK -->
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <!-- Иконки FontAwesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+
+        :root {
+            --tg-theme-bg-color: #0f172a;
+            --tg-theme-text-color: #f8fafc;
+            --tg-theme-hint-color: #94a3b8;
+            --tg-theme-link-color: #38bdf8;
+            --tg-theme-button-color: #3b82f6;
+            --tg-theme-button-text-color: #ffffff;
+            --primary: #3b82f6;
+            --primary-glow: rgba(59, 130, 246, 0.5);
+            --card-bg: rgba(30, 41, 59, 0.7);
+            --card-border: rgba(255, 255, 255, 0.1);
+            --nav-bg: rgba(15, 23, 42, 0.85);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Inter', sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            background-color: var(--tg-theme-bg-color);
+            color: var(--tg-theme-text-color);
+            padding: 20px 20px 100px 20px;
+            /* offset for bottom nav */
+            overflow-x: hidden;
+            background: radial-gradient(circle at top left, #1e1b4b, #0f172a 40%, #020617);
+            min-height: 100vh;
+        }
+
+        /* Glassmorphism utility */
+        .glass {
+            background: var(--card-bg);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid var(--card-border);
+            border-radius: 20px;
+            padding: 20px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+            margin-bottom: 24px;
+        }
+
+        .text-center {
+            text-align: center;
+        }
+
+        h1 {
+            font-size: 28px;
+            font-weight: 800;
+            margin-bottom: 8px;
+            text-align: center;
+            background: linear-gradient(135deg, #60a5fa, #c084fc);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            animation: pulse 3s infinite;
+        }
+
+        p.subtitle {
+            text-align: center;
+            color: var(--tg-theme-hint-color);
+            margin-bottom: 24px;
+            font-size: 14px;
+        }
+
+        h2.section-title {
+            font-size: 18px;
+            font-weight: 600;
+            margin-bottom: 16px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        h2.section-title i {
+            color: var(--primary);
+        }
+
+        /* Views */
+        .view {
+            display: none;
+            animation: fadeIn 0.4s ease forwards;
+        }
+
+        .view.active {
+            display: block;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        /* Grid for OS Selection */
+        .os-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 12px;
+        }
+
+        .selectable-item {
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            border-radius: 16px;
+            padding: 16px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .selectable-item i {
+            font-size: 32px;
+            margin-bottom: 8px;
+            color: var(--tg-theme-hint-color);
+            transition: color 0.3s ease;
+        }
+
+        .selectable-item.selected {
+            background: rgba(59, 130, 246, 0.15);
+            border-color: var(--primary);
+            box-shadow: 0 0 15px var(--primary-glow);
+            transform: translateY(-2px);
+        }
+
+        .selectable-item.selected i {
+            color: var(--primary);
+        }
+
+        .selectable-item span {
+            display: block;
+            font-size: 14px;
+            font-weight: 500;
+        }
+
+        /* Plan Cards */
+        .plan-list {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .plan-card {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            border-radius: 16px;
+            padding: 18px 20px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .plan-card.selected {
+            background: rgba(168, 85, 247, 0.15);
+            border-color: #a855f7;
+            box-shadow: 0 0 15px rgba(168, 85, 247, 0.4);
+            transform: scale(1.02);
+        }
+
+        .plan-info {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .plan-title {
+            font-weight: 700;
+            font-size: 16px;
+            color: #f8fafc;
+        }
+
+        .plan-desc {
+            font-size: 12px;
+            color: var(--tg-theme-hint-color);
+        }
+
+        .plan-price {
+            font-size: 18px;
+            font-weight: 800;
+            color: #a855f7;
+        }
+
+        /* Bottom Navigation */
+        .bottom-nav {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: calc(100% - 40px);
+            background: var(--nav-bg);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid var(--card-border);
+            border-radius: 24px;
+            display: flex;
+            justify-content: space-around;
+            padding: 12px 0;
+            z-index: 100;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+        }
+
+        .nav-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 4px;
+            color: var(--tg-theme-hint-color);
+            cursor: pointer;
+            transition: all 0.3s ease;
+            width: 80px;
+        }
+
+        .nav-item i {
+            font-size: 20px;
+            transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        .nav-item span {
+            font-size: 11px;
+            font-weight: 600;
+        }
+
+        .nav-item.active {
+            color: var(--primary);
+        }
+
+        .nav-item.active i {
+            transform: translateY(-4px) scale(1.1);
+            color: #a855f7;
+        }
+
+        /* Subtle animations */
+        @keyframes pulse {
+            0% {
+                opacity: 0.8;
+            }
+
+            50% {
+                opacity: 1;
+            }
+
+            100% {
+                opacity: 0.8;
+            }
+        }
+
+        /* Dynamic background blobs */
+        .blob {
+            position: fixed;
+            border-radius: 50%;
+            filter: blur(80px);
+            z-index: -1;
+            opacity: 0.5;
+            animation: moveBlob 20s infinite alternate cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .blob-1 {
+            top: -10%;
+            left: -10%;
+            width: 300px;
+            height: 300px;
+            background: #4338ca;
+        }
+
+        .blob-2 {
+            bottom: -10%;
+            right: -10%;
+            width: 350px;
+            height: 350px;
+            background: #7e22ce;
+            animation-delay: -5s;
+        }
+
+        @keyframes moveBlob {
+            0% {
+                transform: translate(0, 0) scale(1);
+            }
+
+            100% {
+                transform: translate(50px, 50px) scale(1.1);
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="blob blob-1"></div>
+    <div class="blob blob-2"></div>
+
+    <h1>Vlyne VPN</h1>
+
+    <!-- STORE VIEW -->
+    <div id="view-store" class="view active">
+        <p class="subtitle">Быстрый и безопасный доступ</p>
+
+        <div class="glass">
+            <h2 class="section-title"><i class="fa-solid fa-display"></i> Выберите платформу</h2>
+            <div class="os-grid">
+                <div class="selectable-item os-item selected" data-os="windows">
+                    <i class="fa-brands fa-windows"></i>
+                    <span>Windows</span>
+                </div>
+                <div class="selectable-item os-item" data-os="macos">
+                    <i class="fa-brands fa-apple"></i>
+                    <span>macOS</span>
+                </div>
+                <div class="selectable-item os-item" data-os="ios">
+                    <i class="fa-brands fa-apple"></i>
+                    <span>iOS</span>
+                </div>
+                <div class="selectable-item os-item" data-os="android">
+                    <i class="fa-brands fa-android"></i>
+                    <span>Android</span>
+                </div>
+                <div class="selectable-item os-item" style="grid-column: span 2;" data-os="linux">
+                    <i class="fa-brands fa-linux"></i>
+                    <span>Linux</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="glass">
+            <h2 class="section-title"><i class="fa-solid fa-rocket"></i> Выберите тариф</h2>
+            <div class="plan-list">
+                <div class="plan-card plan-item" data-plan="trial24h">
+                    <div class="plan-info">
+                        <span class="plan-title">Пробный период</span>
+                        <span class="plan-desc">24 часа полного доступа</span>
+                    </div>
+                    <div class="plan-price">Бесплатно</div>
+                </div>
+                <div class="plan-card plan-item selected" data-plan="30d">
+                    <div class="plan-info">
+                        <span class="plan-title">1 Месяц VLESS</span>
+                        <span class="plan-desc">Безлимитный трафик</span>
+                    </div>
+                    <div class="plan-price">189 ₽</div>
+                </div>
+                <div class="plan-card plan-item" data-plan="30d_whitelist">
+                    <div class="plan-info">
+                        <span class="plan-title">Месяц + БС</span>
+                        <span class="plan-desc">Эксклюзивные локации</span>
+                    </div>
+                    <div class="plan-price">289 ₽</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- CABINET VIEW -->
+    <div id="view-cabinet" class="view">
+        <p class="subtitle">Ваши активные ключи</p>
+
+        <div class="glass text-center" style="margin-top: 40px; padding: 40px 20px;">
+            <div
+                style="background: rgba(168, 85, 247, 0.1); width: 80px; height: 80px; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 20px auto; border: 1px solid rgba(168, 85, 247, 0.3);">
+                <i class="fa-solid fa-user-shield" style="font-size: 36px; color: #a855f7;"></i>
+            </div>
+
+            <h2 class="section-title" style="justify-content: center;">Личный Кабинет</h2>
+
+            <p style="color: var(--tg-theme-hint-color); font-size: 15px; line-height: 1.6; margin-bottom: 10px;">
+                Здесь вы можете управлять своими подписками и получить актуальные ключи доступа.
+            </p>
+            <p style="color: var(--tg-theme-text-color); font-size: 14px; font-weight: 500; opacity: 0.9;">
+                Нажмите кнопку ниже, и бот немедленно пришлет все ваши ключи прямо в чат.
+            </p>
+        </div>
+    </div>
+
+    <!-- BOTTOM NAVIGATION -->
+    <nav class="bottom-nav">
+        <div class="nav-item active" data-target="view-store">
+            <i class="fa-solid fa-cart-shopping"></i>
+            <span>Магазин</span>
+        </div>
+        <div class="nav-item" data-target="view-cabinet">
+            <i class="fa-solid fa-address-card"></i>
+            <span>Кабинет</span>
+        </div>
+    </nav>
+
+    <script>
+        // Инициализация Telegram Web App
+        const tg = window.Telegram.WebApp;
+        tg.expand();
+
+        let selectedOS = 'windows';
+        let selectedPlan = '30d';
+        let currentTab = 'store'; // 'store' or 'cabinet'
+
+        // Настраиваем Главную Кнопку Telegram
+        tg.MainButton.text = "ОПЛАТИТЬ 189 ₽";
+        tg.MainButton.color = "#a855f7";
+        tg.MainButton.textColor = "#ffffff";
+        tg.MainButton.show();
+
+        // Обновление Главной Кнопки в зависимости от вкладки и плана
+        function updateMainButton() {
+            if (currentTab === 'store') {
+                if (selectedPlan === 'trial24h') {
+                    tg.MainButton.text = "ПОЛУЧИТЬ БЕСПЛАТНО";
+                    tg.MainButton.color = "#3b82f6";
+                } else if (selectedPlan === '30d') {
+                    tg.MainButton.text = "ОПЛАТИТЬ 189 ₽";
+                    tg.MainButton.color = "#a855f7";
+                } else {
+                    tg.MainButton.text = "ОПЛАТИТЬ 289 ₽";
+                    tg.MainButton.color = "#a855f7";
+                }
+            } else if (currentTab === 'cabinet') {
+                tg.MainButton.text = "ПОЛУЧИТЬ КЛЮЧИ В ЧАТ";
+                tg.MainButton.color = "#3b82f6";
+            }
+        }
+
+        // Логика переключения Табов (Нижняя навигация)
+        document.querySelectorAll('.nav-item').forEach(item => {
+            item.addEventListener('click', function () {
+                // Изменяем активную иконку
+                document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+                this.classList.add('active');
+
+                // Переключаем контент
+                const targetId = this.getAttribute('data-target');
+                document.querySelectorAll('.view').forEach(view => view.classList.remove('active'));
+                document.getElementById(targetId).classList.add('active');
+
+                // Изменяем текущее состояние
+                currentTab = targetId === 'view-cabinet' ? 'cabinet' : 'store';
+
+                tg.HapticFeedback.selectionChanged();
+                updateMainButton();
+            });
+        });
+
+        // Логика выбора ОС
+        document.querySelectorAll('.os-item').forEach(item => {
+            item.addEventListener('click', function () {
+                document.querySelectorAll('.os-item').forEach(el => el.classList.remove('selected'));
+                this.classList.add('selected');
+                selectedOS = this.getAttribute('data-os');
+                tg.HapticFeedback.impactOccurred('light');
+            });
+        });
+
+        // Логика выбора Тарифа
+        document.querySelectorAll('.plan-item').forEach(item => {
+            item.addEventListener('click', function () {
+                document.querySelectorAll('.plan-item').forEach(el => el.classList.remove('selected'));
+                this.classList.add('selected');
+                selectedPlan = this.getAttribute('data-plan');
+                tg.HapticFeedback.impactOccurred('medium');
+                updateMainButton();
+            });
+        });
+
+        // Обработка нажатия на Главную Кнопку
+        tg.MainButton.onClick(function () {
+            tg.HapticFeedback.notificationOccurred('success');
+
+            if (currentTab === 'store') {
+                const data = {
+                    action: 'buy_vpn',
+                    os: selectedOS,
+                    plan: selectedPlan,
+                    product: 'vless'
+                };
+                tg.sendData(JSON.stringify(data));
+            } else if (currentTab === 'cabinet') {
+                const data = {
+                    action: 'cabinet' // handled in Bot python
+                };
+                tg.sendData(JSON.stringify(data));
+            }
+        });
+    </script>
+</body>
+
+</html>
